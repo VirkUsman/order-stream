@@ -1,0 +1,48 @@
+name: ci
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: order_stream
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      KAFKA_BROKERS: localhost:19092
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/order_stream
+    steps:
+      - uses: actions/checkout@v4
+      # Redpanda needs start flags for its advertised address, which a service
+      # container cannot take, so it is started here with the same flags as docker-compose.yml.
+      - name: Start Redpanda
+        run: |
+          docker run -d --name redpanda -p 19092:19092 docker.redpanda.com/redpandadata/redpanda:v24.3.7 \
+            redpanda start --overprovisioned --smp 1 --memory 1G --reserve-memory 0M --node-id 0 --check=false \
+            --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:19092 \
+            --advertise-kafka-addr internal://127.0.0.1:9092,external://localhost:19092
+          for i in $(seq 1 30); do
+            docker exec redpanda rpk cluster health --exit-when-healthy && exit 0
+            sleep 2
+          done
+          docker logs redpanda
+          exit 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
