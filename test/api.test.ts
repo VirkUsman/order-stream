@@ -7,6 +7,9 @@ import { Db } from "../src/db.ts";
 import { closeSql, ordersStatus, readTopic, startConsumer, testConfig, waitFor, type Running } from "./helpers.ts";
 
 const cfg = testConfig();
+// Orders live in a shared database, and an Idempotency-Key always maps to the same order id.
+// Keys that repeat from one run to the next would meet the rows the last run left behind.
+const RUN = cfg.prefix;
 let app: INestApplication;
 let base: string;
 
@@ -66,9 +69,9 @@ describe("orders API", () => {
   });
 
   it("gives the same order id for the same Idempotency-Key", async () => {
-    const a = await post("/orders", { customerId: "c", totalCents: 1 }, { "idempotency-key": "k-123" });
-    const b = await post("/orders", { customerId: "c", totalCents: 1 }, { "idempotency-key": "k-123" });
-    const c = await post("/orders", { customerId: "c", totalCents: 1 }, { "idempotency-key": "k-124" });
+    const a = await post("/orders", { customerId: "c", totalCents: 1 }, { "idempotency-key": `${RUN}k-123` });
+    const b = await post("/orders", { customerId: "c", totalCents: 1 }, { "idempotency-key": `${RUN}k-123` });
+    const c = await post("/orders", { customerId: "c", totalCents: 1 }, { "idempotency-key": `${RUN}k-124` });
     expect(a.body.orderId).toBe(b.body.orderId);
     expect(a.body.orderId).not.toBe(c.body.orderId);
   });
@@ -105,7 +108,7 @@ describe("API and consumer together", () => {
   });
 
   it("a retried request with the same Idempotency-Key is applied once", async () => {
-    const key = { "idempotency-key": "once-please" };
+    const key = { "idempotency-key": `${RUN}once-please` };
     const a = await post("/orders", { customerId: "c", totalCents: 5 }, key);
     await post("/orders", { customerId: "c", totalCents: 5 }, key);
     await post("/orders", { customerId: "c", totalCents: 5 }, key);

@@ -12,7 +12,7 @@ import type { EventType } from "../src/messages.ts";
 /** Every test gets its own topics and its own consumer name, so nothing leaks between them. */
 export function testConfig(overrides: Partial<Config> = {}): Config {
   return loadConfig(process.env, {
-    prefix: `t${randomUUID().slice(0, 8)}.`,
+    prefix: `ostest.${randomUUID().slice(0, 8)}.`,
     backoffBaseMs: 40,
     backoffMaxMs: 400,
     maxAttempts: 4,
