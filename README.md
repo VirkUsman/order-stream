@@ -1,7 +1,5 @@
 # order-stream
 
-_Built with AI assistance._
-
 An orders API and an orders consumer joined by Kafka. The API publishes order
 events, the consumer applies them to Postgres. The part worth reading is the
 consumer: it can be handed the same message twice, a message it cannot parse,
